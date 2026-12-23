@@ -2,6 +2,7 @@ import uuid
 import hashlib
 from io import BytesIO
 
+import django
 from django.conf import settings
 from django.core.mail import get_connection
 from django.template import Context
@@ -246,11 +247,20 @@ class TemplateBackend(object):
              template_dir=None, file_extension=None,
              auth_user=None, auth_password=None,
              connection=None, attachments=None,
-             create_link=False, **kwargs):
+             create_link=False, using=None, **kwargs):
 
-        connection = connection or get_connection(username=auth_user,
-                                                  password=auth_password,
-                                                  fail_silently=fail_silently)
+        use_mailers = (
+            django.VERSION >= (6, 1)
+            and connection is None
+            and auth_user is None
+            and auth_password is None
+        )
+        if not use_mailers:
+            connection = connection or get_connection(
+                username=auth_user,
+                password=auth_password,
+                fail_silently=fail_silently,
+            )
 
         e = self.get_email_message(template_name, context, from_email=from_email,
                                    to=recipient_list, cc=cc, bcc=bcc, headers=headers,
@@ -261,10 +271,14 @@ class TemplateBackend(object):
                                    attachments=attachments,
                                    create_link=create_link)
 
-        e.connection = connection
+        if not use_mailers:
+            e.connection = connection
 
         try:
-            e.send(fail_silently)
+            if use_mailers:
+                e.send(fail_silently, using=using)
+            else:
+                e.send(fail_silently)
         except NameError:
             raise EmailRenderException("Couldn't render plain or html parts")
 

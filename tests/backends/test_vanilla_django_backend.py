@@ -504,6 +504,26 @@ class TemplateBackendTestCase(MockedNetworkTestCaseMixin,
             kwargs['fail_silently']
         )
 
+    @patch.object(template_backend_klass, 'get_email_message')
+    @patch('templated_email.backends.vanilla_django.get_connection')
+    def test_send_uses_using_without_get_connection_on_django_61(
+        self, get_connection_mock, get_email_message_mock
+    ):
+        import django
+
+        with patch.object(django, 'VERSION', (6, 1, 0, 'final', 0)):
+            self.backend.send(
+                template_name='foo',
+                from_email='from@example.com',
+                recipient_list=['to@example.com'],
+                fail_silently=True,
+                using='secondary',
+            )
+        get_connection_mock.assert_not_called()
+        get_email_message_mock.return_value.send.assert_called_once_with(
+            True, using='secondary'
+        )
+
     @patch.object(
         template_backend_klass, '_render_email',
         return_value={'plain': PLAIN_RESULT,
