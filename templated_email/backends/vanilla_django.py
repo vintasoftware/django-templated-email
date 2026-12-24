@@ -117,7 +117,7 @@ class TemplateBackend(object):
                           cc=None, bcc=None, headers=None,
                           template_prefix=None, template_suffix=None,
                           template_dir=None, file_extension=None,
-                          attachments=None, create_link=False):
+                          attachments=None, create_link=False, connection=None):
 
         from_email = from_email or getattr(settings, 'TEMPLATED_EMAIL_FROM_EMAIL', None) or settings.DEFAULT_FROM_EMAIL
 
@@ -177,6 +177,7 @@ class TemplateBackend(object):
                 bcc=bcc,
                 headers=headers,
                 attachments=attachments,
+                connection=connection,
             )
 
         elif html_part and not plain_part:
@@ -189,6 +190,7 @@ class TemplateBackend(object):
                 bcc=bcc,
                 headers=headers,
                 attachments=attachments,
+                connection=connection,
             )
             e.content_subtype = 'html'
 
@@ -202,6 +204,7 @@ class TemplateBackend(object):
                 bcc=bcc,
                 headers=headers,
                 attachments=attachments,
+                connection=connection,
             )
             e.attach_alternative(parts['html'], 'text/html')
 
@@ -259,9 +262,8 @@ class TemplateBackend(object):
                                    template_dir=template_dir,
                                    file_extension=file_extension,
                                    attachments=attachments,
-                                   create_link=create_link)
-
-        e.connection = connection
+                                   create_link=create_link,
+                                   connection=connection)
 
         try:
             e.send(fail_silently)

@@ -499,6 +499,7 @@ class TemplateBackendTestCase(MockedNetworkTestCaseMixin,
             file_extension=kwargs['file_extension'],
             create_link=kwargs['create_link'],
             attachments=None,
+            connection=get_connection_mock.return_value,
         )
         send_mock.assert_called_with(
             kwargs['fail_silently']
@@ -593,3 +594,34 @@ class TemplateBackendTestCase(MockedNetworkTestCaseMixin,
         mock_save.assert_not_called()
         mock_exists.assert_called_once_with(
             'templated_email/37b51d194a7513e45b56f6524f2d51f2foo.jpg')
+
+    @patch.object(
+        template_backend_klass, '_render_email',
+        return_value={'plain': PLAIN_RESULT, 'subject': SUBJECT_RESULT}
+    )
+    def test_get_email_message_with_connection_plain(self, mock):
+        conn = mail.get_connection('django.core.mail.backends.locmem.EmailBackend')
+        message = self.backend.get_email_message(
+            'foo.email',
+            from_email='from@example.com',
+            to=['to@example.com'],
+            connection=conn,
+        )
+        self.assertIsInstance(message, EmailMessage)
+        self.assertIs(message.connection, conn)
+
+    @patch.object(
+        template_backend_klass, '_render_email',
+        return_value={'html': HTML_RESULT, 'plain': PLAIN_RESULT,
+                      'subject': SUBJECT_RESULT}
+    )
+    def test_get_email_message_with_connection_multipart(self, mock):
+        conn = mail.get_connection('django.core.mail.backends.locmem.EmailBackend')
+        message = self.backend.get_email_message(
+            'foo.email',
+            from_email='from@example.com',
+            to=['to@example.com'],
+            connection=conn,
+        )
+        self.assertIsInstance(message, EmailMultiAlternatives)
+        self.assertIs(message.connection, conn)
