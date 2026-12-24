@@ -1,3 +1,4 @@
+from django.core.mail.backends.locmem import EmailBackend
 from django.test import TestCase
 
 from unittest.mock import patch, Mock
@@ -34,6 +35,39 @@ class SendTemplatedMailTestCase(TestCase):
         del kwargs['template_prefix']
         del kwargs['template_suffix']
         mocked_connection.send.assert_called_with(*self.TEST_ARGS, **kwargs)
+
+    @patch('templated_email.get_connection')
+    def test_with_email_backend_connection(self, mocked_get_connection):
+        email_conn = EmailBackend()
+        ret = send_templated_mail(*self.TEST_ARGS, connection=email_conn,
+                                  **self.TEST_KWARGS)
+
+        mocked_get_connection.assert_called_with(template_prefix='prefix',
+                                                 template_suffix='suffix')
+        mocked_tb = mocked_get_connection.return_value
+        kwargs = dict(self.TEST_KWARGS)
+        del kwargs['template_prefix']
+        del kwargs['template_suffix']
+        kwargs['connection'] = email_conn
+        mocked_tb.send.assert_called_with(*self.TEST_ARGS, **kwargs)
+        self.assertIs(ret, mocked_tb.send.return_value)
+
+    def test_with_template_backend_and_email_connection(self):
+        mocked_tb = Mock()
+        email_conn = EmailBackend()
+        ret = send_templated_mail(
+            *self.TEST_ARGS,
+            template_backend=mocked_tb,
+            connection=email_conn,
+            **self.TEST_KWARGS,
+        )
+
+        kwargs = dict(self.TEST_KWARGS)
+        del kwargs['template_prefix']
+        del kwargs['template_suffix']
+        kwargs['connection'] = email_conn
+        mocked_tb.send.assert_called_with(*self.TEST_ARGS, **kwargs)
+        self.assertIs(ret, mocked_tb.send.return_value)
 
     @patch('templated_email.get_connection')
     def test_without_connection_in_args(self, mocked_get_connection):

@@ -62,3 +62,10 @@ class GetTemplatedMailTestCase(TestCase):
         kwargs['template_prefix'] = kwargs.pop('template_dir')
         kwargs['template_suffix'] = kwargs.pop('file_extension')
         get_email_message.assert_called_with(*self.TEST_ARGS, **kwargs)
+
+    @patch('templated_email.TemplateBackend')
+    def test_connection_passed_to_get_email_message(self, mocked_backend):
+        conn = object()
+        get_templated_mail(*self.TEST_ARGS, connection=conn)
+        get_email_message = mocked_backend.return_value.get_email_message
+        self.assertIs(get_email_message.call_args.kwargs['connection'], conn)

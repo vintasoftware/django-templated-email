@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.mail.backends.base import BaseEmailBackend
 from django.utils.module_loading import import_string
 
 from templated_email.backends.vanilla_django import TemplateBackend
@@ -36,33 +37,51 @@ def get_templated_mail(template_name, context, from_email=None, to=None,
                        cc=None, bcc=None, headers=None,
                        template_prefix=None, template_suffix=None,
                        template_dir=None, file_extension=None,
-                       create_link=False):
-    """Returns a templated EmailMessage instance without a connection using
-    the django templating backend."""
+                       create_link=False, connection=None):
+    """Returns a templated EmailMessage instance using the django templating
+    backend, optionally configured with a Django email backend ``connection``."""
     template_prefix = template_prefix or template_dir
     template_suffix = template_suffix or file_extension
     templater = TemplateBackend(template_prefix=template_prefix,
                                 template_suffix=template_suffix)
-    return templater.get_email_message(template_name, context,
-                                       from_email=from_email, to=to,
-                                       cc=cc, bcc=bcc, headers=headers,
-                                       template_prefix=template_prefix,
-                                       template_suffix=template_suffix,
-                                       create_link=create_link)
+    kwargs = dict(
+        from_email=from_email,
+        to=to,
+        cc=cc,
+        bcc=bcc,
+        headers=headers,
+        template_prefix=template_prefix,
+        template_suffix=template_suffix,
+        create_link=create_link,
+    )
+    if connection is not None:
+        kwargs['connection'] = connection
+    return templater.get_email_message(template_name, context, **kwargs)
 
 
 def send_templated_mail(template_name, from_email=None, recipient_list=None,
                         context=None, cc=None, bcc=None, fail_silently=False,
                         connection=None, headers=None, template_prefix=None,
                         template_suffix=None,
-                        create_link=False, **kwargs):
+                        create_link=False, template_backend=None, **kwargs):
     """Easy wrapper for sending a templated email to a recipient list.
 
     Final behaviour of sending depends on the currently selected engine.
     See BackendClass.send.__doc__
     """
-    connection = connection or get_connection(template_prefix=template_prefix,
-                                              template_suffix=template_suffix)
-    return connection.send(template_name, from_email, recipient_list, context,
-                           cc=cc, bcc=bcc, fail_silently=fail_silently,
-                           headers=headers, create_link=create_link, **kwargs)
+    if template_backend is not None:
+        backend = template_backend
+        if connection is not None:
+            kwargs.setdefault('connection', connection)
+    elif isinstance(connection, BaseEmailBackend):
+        backend = get_connection(template_prefix=template_prefix,
+                                 template_suffix=template_suffix)
+        kwargs.setdefault('connection', connection)
+    else:
+        backend = connection or get_connection(
+            template_prefix=template_prefix,
+            template_suffix=template_suffix,
+        )
+    return backend.send(template_name, from_email, recipient_list, context,
+                        cc=cc, bcc=bcc, fail_silently=fail_silently,
+                        headers=headers, create_link=create_link, **kwargs)
